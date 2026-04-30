@@ -104,8 +104,17 @@ class ExtractWordsFromAudio(EventsTransform):
         if language not in language_codes:
             raise ValueError(f"Language {language} not supported")
 
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        compute_type = "float16"
+        # CUDA fp16 by default (original behavior). The uvx-managed whisperx env
+        # may not have CUDA torch available (common on Windows installs); on
+        # that platform you can force CPU+int8 via the env var below.
+        device = os.environ.get(
+            "TRIBEV2_WHISPERX_DEVICE",
+            "cuda" if torch.cuda.is_available() else "cpu",
+        )
+        compute_type = os.environ.get(
+            "TRIBEV2_WHISPERX_COMPUTE",
+            "float16" if device == "cuda" else "int8",
+        )
 
         with tempfile.TemporaryDirectory() as output_dir:
             logger.info("Running whisperx via uvx...")

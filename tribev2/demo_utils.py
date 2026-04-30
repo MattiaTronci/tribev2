@@ -191,14 +191,15 @@ class TribeModel(TribeExperiment):
             Path(cache_folder).mkdir(parents=True, exist_ok=True)
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
-        checkpoint_dir = Path(checkpoint_dir)
+        checkpoint_dir_str = str(checkpoint_dir)
+        checkpoint_dir = Path(checkpoint_dir_str)
         if checkpoint_dir.exists():
             config_path = checkpoint_dir / "config.yaml"
             ckpt_path = checkpoint_dir / checkpoint_name
         else:
             from huggingface_hub import hf_hub_download
 
-            repo_id = str(checkpoint_dir)
+            repo_id = checkpoint_dir_str
             config_path = hf_hub_download(repo_id, "config.yaml")
             ckpt_path = hf_hub_download(repo_id, checkpoint_name)
         with open(config_path, "r") as f:
@@ -374,7 +375,7 @@ class TribeModel(TribeExperiment):
                 n_kept += keep.sum()
                 n_samples += len(batch_segments)
                 batch_segments = [s for i, s in enumerate(batch_segments) if keep[i]]
-                y_pred = model(batch).detach().cpu().numpy()
+                y_pred = model(batch).detach().float().cpu().numpy()
                 y_pred = rearrange(y_pred, "b d t -> (b t) d")[keep]
                 preds.append(y_pred)
                 all_segments.extend(batch_segments)

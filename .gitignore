@@ -9,6 +9,7 @@ build/
 cache/
 *.data
 *.pkl
+*.npy
 
 .ipynb_checkpoints/
 *.mp3
