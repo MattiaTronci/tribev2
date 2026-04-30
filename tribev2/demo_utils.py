@@ -191,7 +191,13 @@ class TribeModel(TribeExperiment):
             Path(cache_folder).mkdir(parents=True, exist_ok=True)
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
-        checkpoint_dir_str = str(checkpoint_dir)
+        # Preserve forward-slash form: str(Path("facebook/tribev2")) returns
+        # "facebook\\tribev2" on Windows, which fails HuggingFace repo_id
+        # validation. Path(...).as_posix() keeps the slash for both inputs.
+        if isinstance(checkpoint_dir, str):
+            checkpoint_dir_str = checkpoint_dir
+        else:
+            checkpoint_dir_str = Path(checkpoint_dir).as_posix()
         checkpoint_dir = Path(checkpoint_dir_str)
         if checkpoint_dir.exists():
             config_path = checkpoint_dir / "config.yaml"

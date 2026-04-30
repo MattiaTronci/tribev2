@@ -27,15 +27,20 @@ def _patch(path: Path, old: str, new: str, description: str, sentinel: str) -> b
 
     `sentinel` is a substring that exists in `new` but not in `old`; presence in
     the file means a previous run (or an equivalent manual edit) already applied
-    the patch, so we skip without warning.
+    the patch, so we skip without warning. A missing anchor signals a neuralset
+    version mismatch and raises so the caller can react instead of silently
+    skipping (which would leave the file half-patched).
     """
     text = path.read_text(encoding="utf-8")
     if sentinel in text:
         print(f"  [skip] {description} (already patched)")
         return False
     if old not in text:
-        print(f"  [WARN] {description}: anchor not found — neuralset version mismatch?")
-        return False
+        raise RuntimeError(
+            f"Patch anchor not found in {path.name} for: {description}. "
+            "neuralset version may have changed; please check the upstream "
+            "source and update apply_neuralset_bf16_patches.py."
+        )
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
     print(f"  [ok]   {description}")
     return True

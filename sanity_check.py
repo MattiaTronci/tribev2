@@ -6,15 +6,15 @@ meta-llama/Llama-3.2-3B and facebook/tribev2 (both gated).
 Outputs predicted fMRI activity (n_timesteps, 20484 vertices) and saves
 to predictions.npy in the project root.
 """
-import sys
-import pathlib
-if sys.platform == "win32":
-    pathlib.PosixPath = pathlib.WindowsPath
+from bench_utils import setup_windows_path_compat
 
-from pathlib import Path
-import time
-import numpy as np
-import torch
+setup_windows_path_compat()
+
+import time  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
 
 
 def main():

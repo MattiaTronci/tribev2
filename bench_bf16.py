@@ -5,15 +5,19 @@ in `torch.amp.autocast(cuda, bfloat16)`. Reports per-voxel agreement.
 Encoders are not re-run; cached features are reused identically for both passes.
 This isolates the bf16 effect on the temporal transformer + projection head.
 """
-import sys
-import pathlib
-if sys.platform == "win32":
-    pathlib.PosixPath = pathlib.WindowsPath
+from bench_utils import (
+    compute_accuracy_metrics,
+    print_accuracy_metrics,
+    setup_windows_path_compat,
+)
 
-from pathlib import Path
-import time
-import numpy as np
-import torch
+setup_windows_path_compat()
+
+import time  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
 
 
 def main():
@@ -44,35 +48,8 @@ def main():
     t_bf16 = time.time() - t0
     print(f"bf16 done in {t_bf16:.2f}s  shape={preds_bf16.shape}")
 
-    # Numerical comparison
-    diff = preds_fp32 - preds_bf16
-    abs_diff = np.abs(diff)
-    fp32_std = preds_fp32.std()
-    rmse = np.sqrt((diff ** 2).mean())
-
-    # Per-voxel correlation across timesteps
-    per_voxel_r = []
-    for v in range(preds_fp32.shape[1]):
-        a, b = preds_fp32[:, v], preds_bf16[:, v]
-        if a.std() > 1e-8 and b.std() > 1e-8:
-            per_voxel_r.append(np.corrcoef(a, b)[0, 1])
-    per_voxel_r = np.array(per_voxel_r)
-
-    # Top-K activated voxel preservation
-    k = 1000
-    top_fp32 = set(np.argsort(preds_fp32.mean(0))[-k:])
-    top_bf16 = set(np.argsort(preds_bf16.mean(0))[-k:])
-    overlap = len(top_fp32 & top_bf16) / k
-
     print("\n=== accuracy comparison ===")
-    print(f"max abs diff:         {abs_diff.max():.6f}")
-    print(f"mean abs diff:        {abs_diff.mean():.6f}")
-    print(f"RMSE:                 {rmse:.6f}")
-    print(f"RMSE / fp32_std:      {rmse / fp32_std:.4%}")
-    print(f"per-voxel r (mean):   {per_voxel_r.mean():.6f}")
-    print(f"per-voxel r (min):    {per_voxel_r.min():.6f}")
-    print(f"per-voxel r (median): {np.median(per_voxel_r):.6f}")
-    print(f"top-{k} voxel overlap: {overlap:.2%}")
+    print_accuracy_metrics(compute_accuracy_metrics(preds_fp32, preds_bf16))
 
     print("\n=== speed ===")
     print(f"fp32: {t_fp32:.2f}s")

@@ -4,25 +4,19 @@ Clears the neuralset extractor cache between passes so the V-JEPA 2 video
 encoder (the dominant cost) runs fresh in each precision. Compares speed
 and accuracy.
 """
-import sys
-import pathlib
-if sys.platform == "win32":
-    pathlib.PosixPath = pathlib.WindowsPath
+from bench_utils import (
+    clear_extractor_cache,
+    compute_accuracy_metrics,
+    print_accuracy_metrics,
+    setup_windows_path_compat,
+)
 
-import shutil
-import time
-from pathlib import Path
-import numpy as np
-import torch
+setup_windows_path_compat()
 
+import time  # noqa: E402
+from pathlib import Path  # noqa: E402
 
-def clear_extractor_cache(cache_dir: Path) -> int:
-    n = 0
-    for p in cache_dir.glob("neuralset.extractors.*"):
-        if p.is_dir():
-            shutil.rmtree(p, ignore_errors=True)
-            n += 1
-    return n
+import torch  # noqa: E402
 
 
 def run_pass(events, model, autocast: bool):
@@ -49,47 +43,20 @@ def main():
     print("Building events df (transcription cached)...")
     df = model.get_events_dataframe(video_path=str(video))
 
-    # ---- fp32 cold ----
     n = clear_extractor_cache(cache)
     print(f"\nCleared {n} extractor caches")
     print("=== fp32 COLD pass ===")
     preds_fp32, t_fp32 = run_pass(df, model, autocast=False)
     print(f"fp32 cold done in {t_fp32:.1f}s  shape={preds_fp32.shape}")
 
-    # ---- bf16 cold ----
     n = clear_extractor_cache(cache)
     print(f"\nCleared {n} extractor caches")
     print("=== bf16 COLD pass ===")
     preds_bf16, t_bf16 = run_pass(df, model, autocast=True)
     print(f"bf16 cold done in {t_bf16:.1f}s  shape={preds_bf16.shape}")
 
-    # ---- compare ----
-    diff = preds_fp32 - preds_bf16
-    abs_diff = np.abs(diff)
-    fp32_std = preds_fp32.std()
-    rmse = np.sqrt((diff ** 2).mean())
-
-    per_voxel_r = []
-    for v in range(preds_fp32.shape[1]):
-        a, b = preds_fp32[:, v], preds_bf16[:, v]
-        if a.std() > 1e-8 and b.std() > 1e-8:
-            per_voxel_r.append(np.corrcoef(a, b)[0, 1])
-    per_voxel_r = np.array(per_voxel_r)
-
-    k = 1000
-    top_fp32 = set(np.argsort(preds_fp32.mean(0))[-k:])
-    top_bf16 = set(np.argsort(preds_bf16.mean(0))[-k:])
-    overlap = len(top_fp32 & top_bf16) / k
-
     print("\n=== COLD-RUN accuracy comparison ===")
-    print(f"max abs diff:         {abs_diff.max():.6f}")
-    print(f"mean abs diff:        {abs_diff.mean():.6f}")
-    print(f"RMSE:                 {rmse:.6f}")
-    print(f"RMSE / fp32_std:      {rmse / fp32_std:.4%}")
-    print(f"per-voxel r (mean):   {per_voxel_r.mean():.6f}")
-    print(f"per-voxel r (min):    {per_voxel_r.min():.6f}")
-    print(f"per-voxel r (median): {np.median(per_voxel_r):.6f}")
-    print(f"top-{k} voxel overlap: {overlap:.2%}")
+    print_accuracy_metrics(compute_accuracy_metrics(preds_fp32, preds_bf16))
 
     print("\n=== COLD-RUN speed ===")
     print(f"fp32 cold: {t_fp32:.1f}s")

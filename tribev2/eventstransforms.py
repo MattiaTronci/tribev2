@@ -106,11 +106,15 @@ class ExtractWordsFromAudio(EventsTransform):
 
         # CUDA fp16 by default (original behavior). The uvx-managed whisperx env
         # may not have CUDA torch available (common on Windows installs); on
-        # that platform you can force CPU+int8 via the env var below.
+        # that platform you can force CPU+int8 via TRIBEV2_WHISPERX_DEVICE.
         device = os.environ.get(
             "TRIBEV2_WHISPERX_DEVICE",
             "cuda" if torch.cuda.is_available() else "cpu",
         )
+        if device not in {"cuda", "cpu"}:
+            raise ValueError(
+                f"TRIBEV2_WHISPERX_DEVICE must be 'cuda' or 'cpu', got {device!r}"
+            )
         compute_type = os.environ.get(
             "TRIBEV2_WHISPERX_COMPUTE",
             "float16" if device == "cuda" else "int8",
